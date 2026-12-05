@@ -1,0 +1,15 @@
+export const TELEGRAM = {
+  blue: '#2AABEE',
+  blueDark: '#1F8AC0',
+  header: '#1C344A',
+  background: '#17212B',
+  surface: '#202B36',
+  surfaceRaised: '#253341',
+  divider: '#2B3946',
+  text: '#F5F7FA',
+  textMuted: '#8A9AA9',
+  textSubtle: '#637585',
+  online: '#43B581',
+  gold: '#FFC107',
+  danger: '#EF5350',
+};
