@@ -1,6 +1,8 @@
 import { Gift } from './gifts';
 
 export const DAILY_STAR_LIMIT = 5000;
+export const PREMIUM_NFT_REQUIREMENT = 30;
+export const DAILY_STAR_BONUS = 1000;
 
 export interface SentGift {
   id: string;
@@ -12,23 +14,41 @@ export interface SentGift {
   isNft: boolean;
 }
 
+export interface ChatMessage {
+  id: string;
+  contactId: string;
+  text: string;
+  sentByMe: boolean;
+  isRead: boolean;
+  sentAt: number;
+  giftId?: string;
+  reaction?: string;
+}
+
 export interface Contact {
   id: string;
   name: string;
   username?: string;
+  phone: string;
   emoji: string;
+  avatarUri?: string;
   bio: string;
   accent: string;
   theme: string;
   customEmoji: string;
   online: boolean;
   isCustom?: boolean;
+  unreadCount: number;
+  isEasterEgg?: boolean;
 }
 
 export interface ProfileState {
   name: string;
   bio: string;
+  phone: string;
+  hidePhone: boolean;
   emoji: string;
+  avatarUri?: string;
   accent: string;
   banner: string;
   premium: boolean;
@@ -36,6 +56,11 @@ export interface ProfileState {
   nftGiftsSent: number;
   balance: number;
   starsResetAt: number | null;
+  winterMode: boolean;
+  musicEnabled: boolean;
+  winterRewardClaimed: boolean;
+  welcomeSeen: boolean;
+  promoCodesUsed: string[];
 }
 
 export interface PremiumFeature {
@@ -66,13 +91,45 @@ export const PREMIUM_FEATURES: PremiumFeature[] = [
   { id: 'task-lists', title: 'Списки задач', description: 'Сохранять планы прямо в профиле', icon: '☑' },
 ];
 
-export const DEFAULT_CONTACTS: Contact[] = [
-  { id: 'c1', name: 'Аня Соколова', username: 'anya_sokolova', emoji: '🌸', bio: 'Люблю цветы и рассветы', accent: '#FF6B9D', theme: 'Нежность', customEmoji: '💖', online: true },
-  { id: 'c2', name: 'Макс Петров', username: 'max_games', emoji: '🎮', bio: 'Геймер, стример, кофеман', accent: '#4DD8FF', theme: 'Космос', customEmoji: '🚀', online: false },
-  { id: 'c3', name: 'Лиза Ким', username: 'liza_art', emoji: '🎨', bio: 'Рисую каждый день', accent: '#9775FA', theme: 'Ретро', customEmoji: '🖼️', online: true },
-  { id: 'c4', name: 'Дядя Витя', username: 'vitya_auto', emoji: '🚗', bio: 'Механик с 20-летним стажем', accent: '#FFA94D', theme: 'Классика', customEmoji: '🔧', online: false },
-  { id: 'c5', name: 'Катя Морозова', username: 'katya_winter', emoji: '❄️', bio: 'Зима — моё время года', accent: '#74C0FC', theme: 'Лёд', customEmoji: '🧊', online: true },
+export interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+}
+
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'winter-vibe', title: 'Зимний вайб', description: 'Включить зимний режим', icon: '❄' },
+  { id: 'music-lover', title: 'Меломан', description: 'Включить Snow trac', icon: '♫' },
+  { id: 'generous-soul', title: 'Щедрая душа', description: 'Подарить 30 подарков', icon: '★' },
+  { id: 'vip-player', title: 'VIP-игрок', description: 'Активировать Premium', icon: '♛' },
 ];
+
+export const ACCENT_COLORS = ['#2AABEE', '#FF6B9D', '#4DD8FF', '#63E6BE', '#FFA94D', '#9775FA', '#FF5C5C', '#FFD43B'];
+export const BANNER_THEMES = ['Небо', 'Космос', 'Закат', 'Лес', 'Океан', 'Ночь', 'Лава', 'Сакура'];
+export const PROFILE_EMOJIS = ['🙂', '😎', '🥳', '🦄', '🐱', '🐼', '🦊', '👽', '🤖', '🔥', '💎', '⭐'];
+
+export interface StoreData {
+  profile: ProfileState;
+  contacts: Contact[];
+  history: SentGift[];
+  messages: ChatMessage[];
+  customGifts: Gift[];
+  unlockedBadges: string[];
+}
+
+export const STORAGE_KEY = 'giftgram-data-v11';
+export const WELCOME_STORAGE_KEY = 'giftgram_winter_welcome_seen';
+let cache: StoreData | null = null;
+
+export function generateFakePhone(): string {
+  const digits = Array.from({ length: 7 }, () => Math.floor(Math.random() * 10)).join('');
+  return `+7 (999) ${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
+}
+
+export function formatPhone(phone: string, hidden: boolean): string {
+  return hidden ? 'Номер скрыт' : phone;
+}
 
 export function getNextResetAt(now: number = Date.now()): number {
   const next = new Date(now);
@@ -82,48 +139,38 @@ export function getNextResetAt(now: number = Date.now()): number {
 
 export function createDefaultProfile(): ProfileState {
   return {
-    name: 'Ты',
-    bio: 'Твой профиль в TG FREE',
+    name: 'Gift Gram',
+    bio: 'Подарки для своих',
+    phone: generateFakePhone(),
+    hidePhone: false,
     emoji: '🙂',
-    accent: '#2EA6FF',
+    accent: '#2AABEE',
     banner: 'Небо',
     premium: false,
     premiumActivatedAt: null,
     nftGiftsSent: 0,
     balance: DAILY_STAR_LIMIT,
     starsResetAt: getNextResetAt(),
+    winterMode: false,
+    musicEnabled: false,
+    winterRewardClaimed: false,
+    welcomeSeen: false,
+    promoCodesUsed: [],
   };
 }
 
 export const DEFAULT_PROFILE: ProfileState = createDefaultProfile();
 
-export const ACCENT_COLORS = ['#2EA6FF', '#FF6B9D', '#4DD8FF', '#63E6BE', '#FFA94D', '#9775FA', '#FF5C5C', '#FFD43B'];
-export const BANNER_THEMES = ['Небо', 'Космос', 'Закат', 'Лес', 'Океан', 'Ночь', 'Лава', 'Сакура'];
-export const PROFILE_EMOJIS = ['🙂', '😎', '🥳', '🦄', '🐱', '🐼', '🦊', '👽', '🤖', '🔥', '💎', '⭐'];
-
-export interface StoreData {
-  profile: ProfileState;
-  contacts: Contact[];
-  history: SentGift[];
-  unlockedBadges: string[];
+function defaultData(): StoreData {
+  return { profile: createDefaultProfile(), contacts: [], history: [], messages: [], customGifts: [], unlockedBadges: [] };
 }
 
-export const STORAGE_KEY = 'tgfree-data-v1';
-let cache: StoreData | null = null;
-
-function defaultData(): StoreData {
-  return {
-    profile: createDefaultProfile(),
-    contacts: DEFAULT_CONTACTS.map((contact) => ({ ...contact })),
-    history: [],
-    unlockedBadges: [],
-  };
+export function createDefaultStore(): StoreData {
+  return defaultData();
 }
 
 export function refreshDailyStars(data: StoreData, now: number = Date.now()): StoreData {
-  if (data.profile.premium) {
-    return { ...data, profile: { ...data.profile, balance: Infinity, starsResetAt: null } };
-  }
+  if (data.profile.premium) return { ...data, profile: { ...data.profile, balance: Infinity, starsResetAt: null } };
   if (!data.profile.starsResetAt || now >= data.profile.starsResetAt || data.profile.balance > DAILY_STAR_LIMIT || data.profile.balance === Infinity) {
     return { ...data, profile: { ...data.profile, balance: DAILY_STAR_LIMIT, starsResetAt: getNextResetAt(now) } };
   }
@@ -132,11 +179,15 @@ export function refreshDailyStars(data: StoreData, now: number = Date.now()): St
 
 export function deserializeStore(raw: string): StoreData | null {
   try {
-    const parsed = JSON.parse(raw) as StoreData;
+    const parsed = JSON.parse(raw) as Partial<StoreData>;
+    const profile = { ...createDefaultProfile(), ...(parsed.profile ?? {}) };
     return {
       ...defaultData(),
       ...parsed,
-      profile: { ...createDefaultProfile(), ...parsed.profile, balance: parsed.profile.balance === -1 ? Infinity : parsed.profile.balance },
+      profile: { ...profile, balance: profile.balance === -1 ? Infinity : profile.balance },
+      contacts: (parsed.contacts ?? []).filter((contact) => contact.isCustom).map((contact) => ({ ...contact, unreadCount: contact.unreadCount ?? 0 })),
+      messages: parsed.messages ?? [],
+      customGifts: parsed.customGifts ?? [],
     };
   } catch {
     return null;
@@ -168,31 +219,38 @@ export function saveStore(data: StoreData): void {
   cache = data;
   try {
     const storage = (globalThis as { __TGFREE_STORAGE__?: Record<string, string> }).__TGFREE_STORAGE__;
-    if (storage) {
-      storage[STORAGE_KEY] = serializeStore(data);
-    }
+    if (storage) storage[STORAGE_KEY] = serializeStore(data);
   } catch {
     // storage unavailable, keep in-memory
   }
 }
 
 export function addSentGift(data: StoreData, gift: Gift, contact: Contact, message: string): StoreData {
-  const entry: SentGift = {
-    id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    giftId: gift.id,
-    recipientId: contact.id,
-    recipientName: contact.name,
-    message,
-    sentAt: Date.now(),
-    isNft: gift.category === 'nft',
-  };
+  const now = Date.now();
+  const entry: SentGift = { id: `g-${now}-${Math.random().toString(36).slice(2, 8)}`, giftId: gift.id, recipientId: contact.id, recipientName: contact.name, message, sentAt: now, isNft: gift.category === 'nft' };
+  const chatMessage: ChatMessage = { id: `m-${now}`, contactId: contact.id, text: message || `${gift.name} отправлен`, sentByMe: true, isRead: true, sentAt: now, giftId: gift.id };
   return {
     ...data,
     history: [entry, ...data.history],
-    profile: {
-      ...data.profile,
-      balance: data.profile.premium ? Infinity : Math.max(0, data.profile.balance - gift.price),
-      nftGiftsSent: data.profile.nftGiftsSent + (gift.category === 'nft' ? 1 : 0),
-    },
+    messages: [...data.messages, chatMessage],
+    profile: { ...data.profile, balance: data.profile.premium ? Infinity : Math.max(0, data.profile.balance - gift.price), nftGiftsSent: data.profile.nftGiftsSent + (gift.category === 'nft' ? 1 : 0) },
+  };
+}
+
+export function addChatMessage(data: StoreData, contactId: string, text: string, sentByMe: boolean, giftId?: string): StoreData {
+  const now = Date.now();
+  const message: ChatMessage = { id: `m-${now}-${Math.random().toString(36).slice(2, 6)}`, contactId, text, sentByMe, isRead: sentByMe, sentAt: now, giftId };
+  return {
+    ...data,
+    messages: [...data.messages, message],
+    contacts: data.contacts.map((contact) => contact.id === contactId && !sentByMe ? { ...contact, unreadCount: contact.unreadCount + 1 } : contact),
+  };
+}
+
+export function markContactRead(data: StoreData, contactId: string): StoreData {
+  return {
+    ...data,
+    contacts: data.contacts.map((contact) => contact.id === contactId ? { ...contact, unreadCount: 0 } : contact),
+    messages: data.messages.map((message) => message.contactId === contactId ? { ...message, isRead: true } : message),
   };
 }
