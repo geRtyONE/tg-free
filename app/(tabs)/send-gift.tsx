@@ -14,7 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft, X, Send, Sparkles } from 'lucide-react-native';
 import { useStore } from '@/lib/StoreContext';
 import { ALL_GIFTS, Gift, GiftCategory, getGiftById } from '@/lib/gifts';
-import { Contact } from '@/lib/store';
+import { ChatMessage, Contact } from '@/lib/store';
 import { TELEGRAM } from '@/lib/theme';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -35,8 +35,8 @@ export default function SendGiftScreen({ contact, onClose }: { contact: Contact;
   const confettiValues = useRef(Array.from({ length: 8 }, () => new Animated.Value(0))).current;
 
   const gifts = ALL_GIFTS.filter((g) => g.category === category);
-  const contactHistory = data.history.filter((gift) => gift.recipientId === contact.id).slice(0, 2);
-  const canAfford = selected ? data.profile.balance >= selected.price : false;
+  const thread: ChatMessage[] = data.messages.filter((m) => m.contactId === contact.id).slice(-8).reverse();
+  const canAfford = selected ? (data.profile.premium || data.profile.balance >= selected.price) : false;
 
   useEffect(() => {
     if (sending) {
@@ -111,12 +111,20 @@ export default function SendGiftScreen({ contact, onClose }: { contact: Contact;
         </View>
 
         <View style={styles.threadPreview}>
-          {contactHistory.length === 0 ? (
+          {thread.length === 0 ? (
             <Text style={styles.emptyThread}>Здесь появятся подарки для {contact.name}</Text>
           ) : (
-            contactHistory.map((history) => {
-              const gift = getGiftById(history.giftId);
-              return <View key={history.id} style={styles.messageBubble}><Text style={styles.messageEmoji}>{gift?.emoji ?? '🎁'}</Text><View><Text style={styles.messageTitle}>{gift?.name ?? 'Подарок'}</Text><Text style={styles.messageTime}>отправлено сейчас</Text></View></View>;
+            thread.map((message) => {
+              const gift = message.giftId ? getGiftById(message.giftId) : null;
+              return (
+                <View key={message.id} style={[styles.messageBubble, !message.sentByMe && styles.messageBubbleIncoming]}>
+                  {gift && <Text style={styles.messageEmoji}>{gift.emoji}</Text>}
+                  <View>
+                    <Text style={styles.messageTitle}>{message.text}</Text>
+                    <Text style={styles.messageTime}>{message.sentByMe ? 'отправлено' : 'получено'}</Text>
+                  </View>
+                </View>
+              );
             })
           )}
         </View>
@@ -299,6 +307,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
   },
+  messageBubbleIncoming: { alignSelf: 'flex-start', borderBottomRightRadius: 12, borderBottomLeftRadius: 4, backgroundColor: TELEGRAM.surfaceRaised },
   msgInput: {
     backgroundColor: TELEGRAM.surface,
     borderRadius: 10,

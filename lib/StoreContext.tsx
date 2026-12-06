@@ -7,13 +7,15 @@ import {
   loadStore,
   saveStore,
   addSentGift,
+  markContactRead,
   SentGift,
   refreshDailyStars,
-  DAILY_STAR_LIMIT,
   getNextResetAt,
   deserializeStore,
   serializeStore,
   STORAGE_KEY,
+  createDefaultStore,
+  generateFakePhone,
 } from './store';
 
 interface NewContact {
@@ -34,10 +36,13 @@ interface StoreContextValue {
   updateContact: (id: string, patch: Partial<Contact>) => void;
   createContact: (contact: NewContact) => void;
   removeContact: (id: string) => void;
+  markRead: (contactId: string) => void;
   resetAll: () => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
+
+const LEGACY_STORAGE_KEYS = ['tgfree-data-v1'];
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<StoreData>(() => loadStore());
@@ -69,13 +74,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sendGift: (gift, contact, message) => {
         const current = refreshDailyStars(data);
         if (!current.profile.premium && current.profile.balance < gift.price) return false;
-        const next = addSentGift(current, gift, contact, message);
-        const badges = new Set(next.unlockedBadges);
-        if (next.history.length >= 1) badges.add('first-gift');
-        if (next.history.length >= 10) badges.add('ten-gifts');
-        if (next.profile.nftGiftsSent >= 1) badges.add('first-nft');
-        if (next.profile.nftGiftsSent >= 5) badges.add('five-nft');
-        commit({ ...next, unlockedBadges: [...badges] });
+        commit(addSentGift(current, gift, contact, message));
         return true;
       },
       updateProfile: (patch) => {
@@ -89,24 +88,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateContact: (id, patch) =>
         commit({ ...data, contacts: data.contacts.map((contact) => (contact.id === id ? { ...contact, ...patch } : contact)) }),
       createContact: (contact) => {
-        const nextContact: Contact = { ...contact, id: `custom-${Date.now()}`, isCustom: true };
+        const nextContact: Contact = {
+          ...contact,
+          id: `custom-${Date.now()}`,
+          phone: generateFakePhone(),
+          unreadCount: 0,
+          isCustom: true,
+        };
         commit({ ...data, contacts: [nextContact, ...data.contacts] });
       },
       removeContact: (id) => commit({ ...data, contacts: data.contacts.filter((contact) => contact.id !== id) }),
-      resetAll: () =>
-        commit({
-          ...loadStore(),
-          profile: {
-            ...loadStore().profile,
-            premium: false,
-            premiumActivatedAt: null,
-            nftGiftsSent: 0,
-            balance: DAILY_STAR_LIMIT,
-            starsResetAt: getNextResetAt(),
-          },
-          history: [],
-          unlockedBadges: [],
-        }),
+      markRead: (contactId) => commit(markContactRead(data, contactId)),
+      resetAll: () => {
+        const fresh = createDefaultStore();
+        saveStore(fresh);
+        setData(fresh);
+        void AsyncStorage.removeItem(STORAGE_KEY).catch(() => undefined);
+        void AsyncStorage.multiRemove(LEGACY_STORAGE_KEYS).catch(() => undefined);
+      },
     }),
     [data]
   );

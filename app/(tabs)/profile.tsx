@@ -1,14 +1,14 @@
 import { ScrollView, StyleSheet, Text, View, Pressable, TextInput } from 'react-native';
-import { Crown, Search } from 'lucide-react-native';
+import { Crown, Phone, EyeOff, Search } from 'lucide-react-native';
 import { useStore } from '@/lib/StoreContext';
-import { ACCENT_COLORS, PROFILE_EMOJIS, BANNER_THEMES, formatStars } from '@/lib/store';
+import { ACCENT_COLORS, PROFILE_EMOJIS, BANNER_THEMES, PREMIUM_NFT_REQUIREMENT, formatPhone } from '@/lib/store';
 import { getGiftById } from '@/lib/gifts';
 import { TELEGRAM } from '@/lib/theme';
 
 export default function ProfileScreen() {
   const { data, updateProfile } = useStore();
   const { profile } = data;
-  const nftLeft = Math.max(0, 5 - profile.nftGiftsSent);
+  const nftLeft = Math.max(0, PREMIUM_NFT_REQUIREMENT - profile.nftGiftsSent);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -22,18 +22,25 @@ export default function ProfileScreen() {
           <Text style={styles.name}>{profile.name}</Text>
           {profile.premium && <Crown size={18} color={TELEGRAM.gold} strokeWidth={2} />}
         </View>
+        <View style={styles.phoneRow}>
+          <Phone size={13} color={TELEGRAM.textMuted} strokeWidth={2} />
+          <Text style={styles.phoneText}>{formatPhone(profile.phone, profile.hidePhone)}</Text>
+          <Pressable onPress={() => updateProfile({ hidePhone: !profile.hidePhone })} style={styles.phoneToggle}>
+            <EyeOff size={14} color={profile.hidePhone ? TELEGRAM.blue : TELEGRAM.textSubtle} strokeWidth={2} />
+          </Pressable>
+        </View>
         <Text style={styles.bio}>{profile.bio}</Text>
         <View style={styles.statsRow}>
           <Stat value={data.history.length.toString()} label="Подарков" />
           <Stat value={profile.nftGiftsSent.toString()} label="NFT" />
-          <Stat value={formatStars(profile.balance)} label="Звёзд" />
+          <Stat value={profile.balance === Infinity ? '∞' : profile.balance.toLocaleString('ru')} label="Звёзд" />
         </View>
         <View style={profile.premium ? styles.premiumBadge : styles.progressBox}>
           {profile.premium ? <Crown size={14} color={TELEGRAM.background} strokeWidth={2} /> : null}
           <Text style={profile.premium ? styles.premiumText : styles.progressText}>
-            {profile.premium ? 'Telegram Premium активен' : `Premium: ${profile.nftGiftsSent}/5 NFT`}
+            {profile.premium ? 'Telegram Premium активен' : `Premium: ${profile.nftGiftsSent}/${PREMIUM_NFT_REQUIREMENT} NFT`}
           </Text>
-          {!profile.premium && <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${(profile.nftGiftsSent / 5) * 100}%` }]} /></View>}
+          {!profile.premium && <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${(profile.nftGiftsSent / PREMIUM_NFT_REQUIREMENT) * 100}%` }]} /></View>}
         </View>
       </View>
 
@@ -42,6 +49,9 @@ export default function ProfileScreen() {
       </ProfileSection>
       <ProfileSection title="О себе">
         <TextInput style={[styles.input, styles.bioInput]} value={profile.bio} onChangeText={(bio) => updateProfile({ bio })} placeholder="Расскажи о себе" placeholderTextColor={TELEGRAM.textSubtle} multiline />
+      </ProfileSection>
+      <ProfileSection title="Номер телефона">
+        <Text style={styles.hintText}>{profile.hidePhone ? 'Номер скрыт — никто его не увидит' : 'Номер виден в профиле'}</Text>
       </ProfileSection>
       <ProfileSection title="Цвет профиля">
         <View style={styles.colorRow}>{ACCENT_COLORS.map((color) => <Pressable key={color} onPress={() => updateProfile({ accent: color })} style={[styles.colorDot, { backgroundColor: color }, profile.accent === color && styles.colorActive]} />)}</View>
@@ -82,7 +92,10 @@ const styles = StyleSheet.create({
   avatarEmoji: { fontSize: 40 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 11 },
   name: { fontSize: 22, fontWeight: '800', color: TELEGRAM.text },
-  bio: { color: TELEGRAM.textMuted, fontSize: 14, marginTop: 4, textAlign: 'center' },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+  phoneText: { color: TELEGRAM.textMuted, fontSize: 13 },
+  phoneToggle: { padding: 3 },
+  bio: { color: TELEGRAM.textMuted, fontSize: 14, marginTop: 6, textAlign: 'center' },
   statsRow: { flexDirection: 'row', gap: 34, marginTop: 20 },
   stat: { alignItems: 'center' },
   statValue: { color: TELEGRAM.text, fontSize: 17, fontWeight: '700' },
@@ -97,6 +110,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: TELEGRAM.textMuted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginBottom: 8, letterSpacing: 0.4 },
   input: { backgroundColor: TELEGRAM.surface, borderRadius: 9, paddingHorizontal: 13, paddingVertical: 12, color: TELEGRAM.text, fontSize: 15, borderBottomWidth: 1, borderBottomColor: TELEGRAM.divider },
   bioInput: { minHeight: 68, textAlignVertical: 'top' },
+  hintText: { color: TELEGRAM.textSubtle, fontSize: 13 },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   colorDot: { width: 36, height: 36, borderRadius: 18 },
   colorActive: { borderWidth: 3, borderColor: '#FFFFFF' },

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { CheckCheck, Gift, Plus, Search, Sparkles, Star, Trash2, UserPlus, X } from 'lucide-react-native';
+import { CheckCheck, Check, Gift, Plus, Search, Sparkles, Star, Trash2, UserPlus, X } from 'lucide-react-native';
 import { getGiftById } from '@/lib/gifts';
 import { useStore } from '@/lib/StoreContext';
-import { Contact, formatStars } from '@/lib/store';
+import { Contact } from '@/lib/store';
 import { TELEGRAM } from '@/lib/theme';
 import SendGiftScreen from './send-gift';
 
@@ -11,8 +11,10 @@ const CONTACT_EMOJIS = ['🙂', '😎', '🥳', '🐱', '🦊', '🐼', '🦄', 
 type ChatFilter = 'all' | 'unread' | 'custom';
 
 export default function GiftsScreen() {
-  const { data, createContact, removeContact } = useStore();
+  const { data, createContact, removeContact, markRead } = useStore();
   const [filter, setFilter] = useState<ChatFilter>('all');
+  const [query, setQuery] = useState('');
+  const [searchActive, setSearchActive] = useState(false);
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
   const [showCreateContact, setShowCreateContact] = useState(false);
   const [name, setName] = useState('');
@@ -20,11 +22,38 @@ export default function GiftsScreen() {
   const [bio, setBio] = useState('');
   const [emoji, setEmoji] = useState('🙂');
 
+  const lastActivity = useMemo(() => {
+    const map = new Map<string, { text: string; emoji: string; at: number }>();
+    for (const contact of data.contacts) {
+      const msgs = data.messages.filter((m) => m.contactId === contact.id);
+      const last = msgs[msgs.length - 1];
+      if (last) {
+        const gift = last.giftId ? getGiftById(last.giftId) : null;
+        map.set(contact.id, { text: last.text, emoji: gift?.emoji ?? '💬', at: last.sentAt });
+      } else {
+        map.set(contact.id, { text: contact.username ? `@${contact.username}` : contact.bio, emoji: '', at: 0 });
+      }
+    }
+    return map;
+  }, [data.contacts, data.messages]);
+
   const contacts = useMemo(() => {
-    if (filter === 'unread') return data.contacts.filter((contact) => data.history.some((gift) => gift.recipientId === contact.id));
-    if (filter === 'custom') return data.contacts.filter((contact) => contact.isCustom);
-    return data.contacts;
-  }, [data.contacts, data.history, filter]);
+    const q = query.trim().toLowerCase();
+    let list = data.contacts;
+    if (filter === 'unread') list = list.filter((contact) => contact.unreadCount > 0);
+    if (filter === 'custom') list = list.filter((contact) => contact.isCustom);
+    if (q) {
+      list = list.filter((contact) => {
+        const inContact =
+          contact.name.toLowerCase().includes(q) ||
+          (contact.username ?? '').toLowerCase().includes(q) ||
+          contact.bio.toLowerCase().includes(q);
+        const inMessages = data.messages.some((m) => m.contactId === contact.id && m.text.toLowerCase().includes(q));
+        return inContact || inMessages;
+      });
+    }
+    return list.sort((a, b) => (lastActivity.get(b.id)?.at ?? 0) - (lastActivity.get(a.id)?.at ?? 0));
+  }, [data.contacts, data.messages, filter, query, lastActivity]);
 
   const resetContactForm = () => {
     setName('');
@@ -41,7 +70,7 @@ export default function GiftsScreen() {
       name: cleanName,
       username: username.trim().replace(/^@/, '') || undefined,
       emoji,
-      bio: bio.trim() || 'Новый контакт в TG FREE',
+      bio: bio.trim() || 'Новый контакт в Gift Gram',
       accent: TELEGRAM.blue,
       theme: 'Новая тема',
       customEmoji: '🎁',
@@ -57,11 +86,35 @@ export default function GiftsScreen() {
     ]);
   };
 
+  const openChat = (contact: Contact) => {
+    if (contact.unreadCount > 0) markRead(contact.id);
+    setActiveContact(contact);
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.telegramHeader}>
-        <View style={styles.headerTitleWrap}><Text style={styles.headerTitle}>Чаты</Text><Text style={styles.headerStatus}>TG FREE</Text></View>
-        <Pressable style={styles.headerIcon}><Search size={22} color={TELEGRAM.text} strokeWidth={2} /></Pressable>
+        {searchActive ? (
+          <View style={styles.searchWrap}>
+            <Search size={17} color={TELEGRAM.textSubtle} strokeWidth={2} />
+            <TextInput
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Поиск чатов и сообщений"
+              placeholderTextColor={TELEGRAM.textSubtle}
+              autoFocus
+            />
+            <Pressable onPress={() => { setQuery(''); setSearchActive(false); }} style={styles.searchClose}>
+              <X size={19} color={TELEGRAM.textMuted} strokeWidth={2} />
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <View style={styles.headerTitleWrap}><Text style={styles.headerTitle}>Чаты</Text><Text style={styles.headerStatus}>Gift Gram</Text></View>
+            <Pressable style={styles.headerIcon} onPress={() => setSearchActive(true)}><Search size={22} color={TELEGRAM.text} strokeWidth={2} /></Pressable>
+          </>
+        )}
       </View>
       <View style={styles.filterBar}>
         <FilterButton label="Все" active={filter === 'all'} onPress={() => setFilter('all')} />
@@ -73,30 +126,41 @@ export default function GiftsScreen() {
         <View style={styles.profileRow}>
           <View style={styles.profileAvatar}><Text style={styles.profileEmoji}>{data.profile.emoji}</Text></View>
           <View style={styles.profileCopy}><Text style={styles.profileName}>{data.profile.name}</Text><Text style={styles.profileStatus}>{data.profile.premium ? 'Premium · без лимита' : 'Звёзды на сегодня'}</Text></View>
-          <View style={styles.balancePill}><Star size={14} color={TELEGRAM.gold} fill={TELEGRAM.gold} strokeWidth={2} /><Text style={styles.balanceText}>{formatStars(data.profile.balance)}</Text></View>
+          <View style={styles.balancePill}><Star size={14} color={TELEGRAM.gold} fill={TELEGRAM.gold} strokeWidth={2} /><Text style={styles.balanceText}>{formatStarsSafe(data.profile.balance)}</Text></View>
         </View>
 
-        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Личные чаты</Text><Text style={styles.contactCount}>{contacts.length}</Text></View>
+        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{query.trim() ? 'Результаты поиска' : 'Личные чаты'}</Text><Text style={styles.contactCount}>{contacts.length}</Text></View>
         <View style={styles.chatList}>
           {contacts.map((contact) => {
-            const sent = data.history.filter((gift) => gift.recipientId === contact.id);
-            const lastGift = sent[0];
-            const lastGiftInfo = lastGift ? getGiftById(lastGift.giftId) : null;
+            const activity = lastActivity.get(contact.id);
+            const unread = contact.unreadCount;
+            const lastMine = data.messages.filter((m) => m.contactId === contact.id && m.sentByMe).length > 0;
             return (
               <View key={contact.id} style={styles.chatRow}>
-                <Pressable style={styles.chatPressable} onPress={() => setActiveContact(contact)}>
+                <Pressable style={styles.chatPressable} onPress={() => openChat(contact)}>
                   <View style={[styles.chatAvatar, { borderColor: contact.accent }]}><Text style={styles.chatEmoji}>{contact.emoji}</Text>{contact.online && <View style={styles.onlineDot} />}</View>
                   <View style={styles.chatContent}>
-                    <View style={styles.chatTopLine}><Text style={styles.chatName}>{contact.name}</Text><Text style={styles.chatTime}>{lastGift ? 'сейчас' : 'новый'}</Text></View>
-                    <View style={styles.chatBottomLine}><Text style={styles.chatPreview} numberOfLines={1}>{lastGift ? `${lastGiftInfo?.emoji ?? '🎁'} ${lastGiftInfo?.name ?? 'Подарок'}` : contact.username ? `@${contact.username}` : contact.bio}</Text>{sent.length > 0 && <View style={styles.unreadBadge}><Text style={styles.unreadText}>{sent.length}</Text></View>}</View>
+                    <View style={styles.chatTopLine}><Text style={styles.chatName}>{contact.name}</Text><Text style={styles.chatTime}>{activity?.at ? 'сейчас' : 'новый'}</Text></View>
+                    <View style={styles.chatBottomLine}>
+                      <Text style={styles.chatPreview} numberOfLines={1}>{activity?.emoji ? `${activity.emoji} ${activity.text}` : activity?.text}</Text>
+                      {unread > 0 ? (
+                        <View style={styles.unreadBadge}><Text style={styles.unreadText}>{unread}</Text></View>
+                      ) : lastMine ? (
+                        <CheckCheck size={16} color={TELEGRAM.blue} strokeWidth={2.3} />
+                      ) : null}
+                    </View>
                   </View>
                 </Pressable>
-                {sent.length > 0 && <CheckCheck size={16} color={TELEGRAM.blue} strokeWidth={2.3} />}
-                {contact.isCustom && <Pressable onPress={() => handleRemoveContact(contact)} style={styles.deleteContact}><Trash2 size={16} color={TELEGRAM.textSubtle} strokeWidth={2} /></Pressable>}
+                <Pressable onPress={() => handleRemoveContact(contact)} style={styles.deleteContact}><Trash2 size={16} color={TELEGRAM.textSubtle} strokeWidth={2} /></Pressable>
               </View>
             );
           })}
-          {contacts.length === 0 && <View style={styles.emptyChats}><Text style={styles.emptyTitle}>Здесь пока пусто</Text><Text style={styles.emptyText}>Создай контакт и отправь ему подарок</Text></View>}
+          {contacts.length === 0 && (
+            <View style={styles.emptyChats}>
+              <Text style={styles.emptyTitle}>{query.trim() ? 'Ничего не найдено' : 'Здесь пока пусто'}</Text>
+              <Text style={styles.emptyText}>{query.trim() ? 'Попробуй другой запрос' : 'Создай контакт и отправь ему подарок'}</Text>
+            </View>
+          )}
         </View>
 
         <Pressable style={styles.infoBanner} onPress={() => setShowCreateContact(true)}><View style={styles.infoIcon}><Sparkles size={17} color={TELEGRAM.blue} strokeWidth={2} /></View><View style={styles.infoCopy}><Text style={styles.infoTitle}>Подарки для близких</Text><Text style={styles.infoText}>Открой чат и выбери обычный подарок или NFT</Text></View><Plus size={19} color={TELEGRAM.blue} strokeWidth={2} /></Pressable>
@@ -119,6 +183,10 @@ export default function GiftsScreen() {
   );
 }
 
+function formatStarsSafe(balance: number): string {
+  return balance === Infinity ? '∞' : balance.toLocaleString('ru');
+}
+
 function FilterButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} style={[styles.filterButton, active && styles.filterButtonActive]}><Text style={[styles.filterText, active && styles.filterTextActive]}>{label}</Text></Pressable>;
 }
@@ -130,6 +198,9 @@ const styles = StyleSheet.create({
   headerTitleWrap: { flex: 1, paddingLeft: 10 },
   headerTitle: { color: TELEGRAM.text, fontSize: 20, fontWeight: '700' },
   headerStatus: { color: TELEGRAM.textMuted, fontSize: 12, marginTop: 1 },
+  searchWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: TELEGRAM.surfaceRaised, borderRadius: 10, paddingHorizontal: 10, height: 40 },
+  searchInput: { flex: 1, color: TELEGRAM.text, fontSize: 14, paddingVertical: 0 },
+  searchClose: { padding: 4 },
   filterBar: { flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 9, gap: 7, backgroundColor: TELEGRAM.surface },
   filterButton: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 16, backgroundColor: TELEGRAM.surfaceRaised },
   filterButtonActive: { backgroundColor: TELEGRAM.blue },
@@ -148,7 +219,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: TELEGRAM.textMuted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   contactCount: { color: TELEGRAM.textSubtle, fontSize: 12 },
   chatList: { backgroundColor: TELEGRAM.surface },
-  chatRow: { flexDirection: 'row', alignItems: 'center', minHeight: 76, paddingLeft: 16, paddingRight: 10 },
+  chatRow: { flexDirection: 'row', alignItems: 'center', minHeight: 76, paddingLeft: 16, paddingRight: 6 },
   chatPressable: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   chatAvatar: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, backgroundColor: TELEGRAM.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   chatEmoji: { fontSize: 26 },
@@ -159,7 +230,7 @@ const styles = StyleSheet.create({
   chatTime: { color: TELEGRAM.blue, fontSize: 11, marginRight: 8 },
   chatBottomLine: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
   chatPreview: { color: TELEGRAM.textMuted, fontSize: 13, flex: 1 },
-  unreadBadge: { minWidth: 21, height: 21, borderRadius: 11, backgroundColor: TELEGRAM.blue, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  unreadBadge: { minWidth: 21, height: 21, borderRadius: 11, backgroundColor: TELEGRAM.blue, alignItems: 'center', justifyContent: 'center', marginLeft: 8, paddingHorizontal: 6 },
   unreadText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   deleteContact: { padding: 12 },
   emptyChats: { paddingVertical: 36, alignItems: 'center' },

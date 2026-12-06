@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Check, Crown, Info, Lock, RefreshCw, Search, Sparkles, Star } from 'lucide-react-native';
+import { Check, Crown, Info, Lock, RefreshCw, Search, Sparkles, Star, Phone, EyeOff } from 'lucide-react-native';
 import { useStore } from '@/lib/StoreContext';
-import { DAILY_STAR_LIMIT, formatResetTime, formatStars, PREMIUM_FEATURES } from '@/lib/store';
+import { DAILY_STAR_LIMIT, formatResetTime, formatStars, formatPhone, PREMIUM_FEATURES, PREMIUM_NFT_REQUIREMENT } from '@/lib/store';
 import { TELEGRAM } from '@/lib/theme';
 
 export default function SettingsScreen() {
   const { data, updateProfile, resetAll } = useStore();
   const { profile } = data;
   const [showPremium, setShowPremium] = useState(false);
-  const canActivate = profile.nftGiftsSent >= 5;
-  const nftLeft = Math.max(0, 5 - profile.nftGiftsSent);
+  const canActivate = profile.nftGiftsSent >= PREMIUM_NFT_REQUIREMENT;
+  const nftLeft = Math.max(0, PREMIUM_NFT_REQUIREMENT - profile.nftGiftsSent);
   const starsProgress = profile.premium ? 100 : Math.max(0, Math.min(100, (profile.balance / DAILY_STAR_LIMIT) * 100));
 
   const handleActivate = () => {
@@ -20,7 +20,7 @@ export default function SettingsScreen() {
   };
 
   const handleReset = () => {
-    Alert.alert('Сбросить всё?', 'Профиль, подарки, контакты и Premium будут удалены.', [
+    Alert.alert('Сбросить прогресс?', 'Вы уверены, что хотите сбросить весь прогресс? Профиль, подарки, контакты и Premium будут удалены безвозвратно.', [
       { text: 'Отмена', style: 'cancel' },
       { text: 'Сбросить', style: 'destructive', onPress: resetAll },
     ]);
@@ -34,8 +34,17 @@ export default function SettingsScreen() {
       </View>
       <View style={styles.accountRow}>
         <View style={styles.accountAvatar}><Text style={styles.accountEmoji}>{profile.emoji}</Text></View>
-        <View style={styles.accountCopy}><Text style={styles.accountName}>{profile.name}</Text><Text style={styles.accountPhone}>TG FREE · оффлайн</Text></View>
+        <View style={styles.accountCopy}><Text style={styles.accountName}>{profile.name}</Text><Text style={styles.accountPhone}>Gift Gram · оффлайн</Text></View>
         {profile.premium && <Crown size={20} color={TELEGRAM.gold} strokeWidth={2} />}
+      </View>
+
+      <View style={styles.settingRow}>
+        <View style={[styles.settingIcon, styles.phoneIcon]}><Phone size={19} color={TELEGRAM.blue} strokeWidth={2} /></View>
+        <View style={styles.settingCopy}><Text style={styles.settingTitle}>{formatPhone(profile.phone, profile.hidePhone)}</Text><Text style={styles.settingSubtitle}>{profile.hidePhone ? 'Номер скрыт' : 'Твой номер в Gift Gram'}</Text></View>
+        <Pressable onPress={() => updateProfile({ hidePhone: !profile.hidePhone })} style={[styles.hideToggle, profile.hidePhone && styles.hideToggleActive]}>
+          <EyeOff size={16} color={profile.hidePhone ? '#FFFFFF' : TELEGRAM.textMuted} strokeWidth={2} />
+          <Text style={[styles.hideToggleText, profile.hidePhone && styles.hideToggleTextActive]}>{profile.hidePhone ? 'Скрыт' : 'Скрыть'}</Text>
+        </Pressable>
       </View>
 
       <Text style={styles.sectionTitle}>Звёзды</Text>
@@ -57,15 +66,15 @@ export default function SettingsScreen() {
       </Pressable>
 
       {(showPremium || profile.premium) && <View style={styles.premiumPanel}>
-        <View style={styles.panelHeader}><View><Text style={styles.panelTitle}>Возможности Premium</Text><Text style={styles.panelSubtitle}>{profile.premium ? 'Активно в TG FREE' : 'Откроются после 5 NFT'}</Text></View><Crown size={22} color={TELEGRAM.gold} strokeWidth={2} /></View>
-        {!profile.premium && <><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.min(100, (profile.nftGiftsSent / 5) * 100)}%` }]} /></View><Text style={styles.progressText}>{profile.nftGiftsSent} из 5 NFT подарено</Text></>}
+        <View style={styles.panelHeader}><View><Text style={styles.panelTitle}>Возможности Premium</Text><Text style={styles.panelSubtitle}>{profile.premium ? 'Активно в Gift Gram' : `Откроются после ${PREMIUM_NFT_REQUIREMENT} NFT`}</Text></View><Crown size={22} color={TELEGRAM.gold} strokeWidth={2} /></View>
+        {!profile.premium && <><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.min(100, (profile.nftGiftsSent / PREMIUM_NFT_REQUIREMENT) * 100)}%` }]} /></View><Text style={styles.progressText}>{profile.nftGiftsSent} из {PREMIUM_NFT_REQUIREMENT} NFT подарено</Text></>}
         <View style={styles.featureList}>{PREMIUM_FEATURES.map((feature) => <View key={feature.id} style={styles.featureRow}><View style={[styles.featureIcon, !profile.premium && styles.featureIconLocked]}><Text style={styles.featureIconText}>{feature.icon}</Text></View><View style={styles.featureCopy}><Text style={styles.featureTitle}>{feature.title}</Text><Text style={styles.featureDescription}>{feature.description}</Text></View>{profile.premium ? <Check size={17} color={TELEGRAM.online} strokeWidth={2.5} /> : <Lock size={15} color={TELEGRAM.textSubtle} strokeWidth={2} />}</View>)}</View>
         {!profile.premium && <Pressable onPress={handleActivate} disabled={!canActivate} style={[styles.activateBtn, !canActivate && styles.disabledBtn]}><Text style={[styles.activateText, !canActivate && styles.disabledText]}>{canActivate ? 'Открыть Premium' : 'Пока недоступно'}</Text></Pressable>}
         <Pressable onPress={() => setShowPremium(false)} style={styles.closeBtn}><Text style={styles.closeText}>Свернуть</Text></Pressable>
       </View>}
 
       <Text style={[styles.sectionTitle, styles.infoSection]}>О приложении</Text>
-      <View style={styles.infoCard}><Info size={17} color={TELEGRAM.textMuted} strokeWidth={2} /><Text style={styles.infoText}>TG FREE имитирует интерфейс Telegram. Настоящий Telegram Premium не активируется, а все возможности работают только внутри этого оффлайн-симулятора.</Text></View>
+      <View style={styles.infoCard}><Info size={17} color={TELEGRAM.textMuted} strokeWidth={2} /><Text style={styles.infoText}>Gift Gram имитирует интерфейс Telegram. Настоящий Telegram Premium не активируется, а все возможности работают только внутри этого оффлайн-симулятора.</Text></View>
       <Pressable style={styles.resetButton} onPress={handleReset}><RefreshCw size={16} color={TELEGRAM.danger} strokeWidth={2} /><Text style={styles.resetButtonText}>Сбросить прогресс</Text></Pressable>
     </ScrollView>
   );
@@ -97,11 +106,16 @@ const styles = StyleSheet.create({
   resetText: { color: TELEGRAM.textSubtle, fontSize: 11, marginTop: 7 },
   settingRow: { minHeight: 73, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, backgroundColor: TELEGRAM.surface, borderBottomWidth: 1, borderBottomColor: TELEGRAM.divider },
   settingIcon: { width: 43, height: 43, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  phoneIcon: { backgroundColor: '#1E3549' },
   premiumIcon: { backgroundColor: TELEGRAM.gold },
   lockIcon: { backgroundColor: '#3B3320' },
   settingCopy: { flex: 1, marginLeft: 12 },
   settingTitle: { color: TELEGRAM.text, fontSize: 15, fontWeight: '600' },
   settingSubtitle: { color: TELEGRAM.textMuted, fontSize: 12, marginTop: 3 },
+  hideToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: TELEGRAM.surfaceRaised },
+  hideToggleActive: { backgroundColor: TELEGRAM.blue },
+  hideToggleText: { color: TELEGRAM.textMuted, fontSize: 12, fontWeight: '600' },
+  hideToggleTextActive: { color: '#FFFFFF' },
   premiumPanel: { margin: 12, padding: 16, borderRadius: 12, backgroundColor: TELEGRAM.surfaceRaised },
   panelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   panelTitle: { color: TELEGRAM.text, fontSize: 17, fontWeight: '700' },

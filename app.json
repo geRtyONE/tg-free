@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "TG FREE",
-    "slug": "tg-free",
+    "name": "Gift Gram",
+    "slug": "gift-gram",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
