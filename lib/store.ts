@@ -225,6 +225,23 @@ export function saveStore(data: StoreData): void {
   }
 }
 
+export function activateWinterMode(data: StoreData): StoreData {
+  if (data.profile.winterMode) return data;
+  const nextProfile = { ...data.profile, winterMode: true, winterRewardClaimed: true };
+  if (data.profile.winterRewardClaimed) return { ...data, profile: nextProfile };
+  const now = Date.now();
+  const reward: SentGift = {
+    id: `winter-${now}`,
+    giftId: 'nft-snowflake',
+    recipientId: 'giftgram-system',
+    recipientName: 'Gift Gram',
+    message: 'Награда за включение зимнего режима',
+    sentAt: now,
+    isNft: true,
+  };
+  return { ...data, profile: nextProfile, history: [reward, ...data.history] };
+}
+
 export function addSentGift(data: StoreData, gift: Gift, contact: Contact, message: string): StoreData {
   const now = Date.now();
   const entry: SentGift = { id: `g-${now}-${Math.random().toString(36).slice(2, 8)}`, giftId: gift.id, recipientId: contact.id, recipientName: contact.name, message, sentAt: now, isNft: gift.category === 'nft' };

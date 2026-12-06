@@ -3,6 +3,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Image,
   Pressable,
   Modal,
   TextInput,
@@ -36,7 +37,7 @@ export default function SendGiftScreen({ contact, onClose }: { contact: Contact;
 
   const gifts = ALL_GIFTS.filter((g) => g.category === category);
   const thread: ChatMessage[] = data.messages.filter((m) => m.contactId === contact.id).slice(-8).reverse();
-  const canAfford = selected ? (data.profile.premium || data.profile.balance >= selected.price) : false;
+  const canAfford = selected ? (!selected.premiumOnly || data.profile.premium) && (data.profile.premium || data.profile.balance >= selected.price) : false;
 
   useEffect(() => {
     if (sending) {
@@ -54,6 +55,7 @@ export default function SendGiftScreen({ contact, onClose }: { contact: Contact;
   const spin = rotate.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] });
 
   const handleSelect = (gift: Gift) => {
+    if (gift.premiumOnly && !data.profile.premium) return;
     setSelected(gift);
     scale.setValue(0.92);
     Animated.spring(scale, { toValue: 1, friction: 5, useNativeDriver: true }).start();
@@ -155,8 +157,9 @@ export default function SendGiftScreen({ contact, onClose }: { contact: Contact;
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {
             const isSel = selected?.id === item.id;
-            const afford = data.profile.balance >= item.price;
-            return <AnimatedGiftCard key={item.id} item={item} selected={isSel} afford={afford} onSelect={handleSelect} />;
+            const unlocked = !item.premiumOnly || data.profile.premium;
+            const afford = unlocked && (data.profile.premium || data.profile.balance >= item.price);
+            return <AnimatedGiftCard key={item.id} item={item} selected={isSel} afford={afford} unlocked={unlocked} onSelect={handleSelect} />;
           }}
         />
 
@@ -227,7 +230,7 @@ export default function SendGiftScreen({ contact, onClose }: { contact: Contact;
   );
 }
 
-function AnimatedGiftCard({ item, selected, afford, onSelect }: { item: Gift; selected: boolean; afford: boolean; onSelect: (gift: Gift) => void }) {
+function AnimatedGiftCard({ item, selected, afford, unlocked, onSelect }: { item: Gift; selected: boolean; afford: boolean; unlocked: boolean; onSelect: (gift: Gift) => void }) {
   const scale = useRef(new Animated.Value(1)).current;
 
   const pressIn = () => Animated.spring(scale, { toValue: 0.94, friction: 5, useNativeDriver: true }).start();
@@ -235,14 +238,17 @@ function AnimatedGiftCard({ item, selected, afford, onSelect }: { item: Gift; se
 
   return (
     <Animated.View style={[styles.cardWrap, { transform: [{ scale }] }]}>
-      <Pressable onPress={() => onSelect(item)} onPressIn={pressIn} onPressOut={pressOut} style={[styles.card, selected && styles.cardSelected, item.category === 'nft' && styles.cardNft]}>
+      <Pressable onPress={() => onSelect(item)} onPressIn={pressIn} onPressOut={pressOut} disabled={!unlocked} style={[styles.card, selected && styles.cardSelected, item.category === 'nft' && styles.cardNft, !unlocked && styles.cardLocked]}>
         <LinearGradient colors={item.colors} style={styles.cardBg}>
           <View style={styles.artGlow} />
-          <View style={[styles.artOrb, item.category === 'nft' && styles.artOrbNft]}><Text style={styles.cardEmoji}>{item.emoji}</Text></View>
+          <View style={[styles.artOrb, item.category === 'nft' && styles.artOrbNft]}>
+            {item.image ? <Image source={item.image} style={styles.giftImage} /> : <Text style={styles.cardEmoji}>{item.emoji}</Text>}
+          </View>
           <View style={styles.artHighlight} />
+          {!unlocked && <View style={styles.lockBadge}><Text style={styles.lockText}>🔒</Text></View>}
         </LinearGradient>
         <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
-        <Text style={[styles.cardPrice, !afford && { color: TELEGRAM.danger }]}>{item.price}⭐</Text>
+        <Text style={[styles.cardPrice, !afford && { color: TELEGRAM.danger }]}>{unlocked ? `${item.price}⭐` : 'Premium'}</Text>
       </Pressable>
     </Animated.View>
   );

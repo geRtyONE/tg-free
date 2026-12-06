@@ -10,7 +10,11 @@ export interface Gift {
   backdrop: string;
   colors: [string, string];
   rarity: number;
+  premiumOnly?: boolean;
+  image?: number;
 }
+
+export const PLUSH_PEPE_IMAGE = require('../assets/images/IMG_20261206_092835_451.jpg');
 
 const REGULAR_GIFTS: Gift[] = [
   { id: 'heart', name: 'Сердце', emoji: '❤️', category: 'regular', price: 25, model: 'Classic Heart', backdrop: 'Crimson', colors: ['#FF5C7A', '#B0304F'], rarity: 30 },
@@ -50,6 +54,8 @@ const NFT_GIFTS: Gift[] = [
   { id: 'nft-wave', name: 'Ocean Wave', emoji: '🌊', category: 'nft', price: 1050, model: 'Ocean Wave #0450', backdrop: 'Tide', colors: ['#4DABF7', '#1864AB'], rarity: 2 },
   { id: 'nft-fire', name: 'Fire Token', emoji: '🔥', category: 'nft', price: 1250, model: 'Fire Token #9999', backdrop: 'Inferno', colors: ['#FF922B', '#C92A2A'], rarity: 1 },
   { id: 'nft-sakura', name: 'Sakura Core', emoji: '🌸', category: 'nft', price: 880, model: 'Sakura Core #0222', backdrop: 'Bloom', colors: ['#FAA2C1', '#862E5C'], rarity: 3 },
+  { id: 'nft-snowflake', name: 'Снежинка', emoji: '❄️', category: 'nft', price: 700, model: 'Winter Snowflake #2026', backdrop: 'Frost', colors: ['#D8F7FF', '#4B9FC9'], rarity: 2 },
+  { id: 'nft-plush-pepe', name: 'Plush Pepe', emoji: '', category: 'nft', price: 1500, model: 'Collectible #2658', backdrop: 'Rare', colors: ['#4CDAFF', '#162B66'], rarity: 0.1, premiumOnly: true, image: PLUSH_PEPE_IMAGE },
 ];
 
 export const ALL_GIFTS: Gift[] = [...REGULAR_GIFTS, ...NFT_GIFTS];

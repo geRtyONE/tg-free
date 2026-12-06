@@ -7,6 +7,7 @@ import {
   loadStore,
   saveStore,
   addSentGift,
+  activateWinterMode,
   markContactRead,
   SentGift,
   refreshDailyStars,
@@ -14,6 +15,7 @@ import {
   deserializeStore,
   serializeStore,
   STORAGE_KEY,
+  WELCOME_STORAGE_KEY,
   createDefaultStore,
   generateFakePhone,
 } from './store';
@@ -78,12 +80,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return true;
       },
       updateProfile: (patch) => {
-        const profile = { ...data.profile, ...patch };
+        let next = data;
+        if (patch.winterMode === true && !data.profile.winterMode) next = activateWinterMode(data);
+        const profile = { ...next.profile, ...patch };
         if (patch.premium === true) {
           profile.balance = Infinity;
           profile.starsResetAt = null;
         }
-        commit({ ...data, profile });
+        if (patch.musicEnabled === true && !profile.winterMode) profile.musicEnabled = false;
+        if (patch.welcomeSeen === true) void AsyncStorage.setItem(WELCOME_STORAGE_KEY, 'true').catch(() => undefined);
+        commit({ ...next, profile });
       },
       updateContact: (id, patch) =>
         commit({ ...data, contacts: data.contacts.map((contact) => (contact.id === id ? { ...contact, ...patch } : contact)) }),
@@ -103,8 +109,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const fresh = createDefaultStore();
         saveStore(fresh);
         setData(fresh);
-        void AsyncStorage.removeItem(STORAGE_KEY).catch(() => undefined);
-        void AsyncStorage.multiRemove(LEGACY_STORAGE_KEYS).catch(() => undefined);
+        void AsyncStorage.multiRemove([STORAGE_KEY, WELCOME_STORAGE_KEY, ...LEGACY_STORAGE_KEYS]).catch(() => undefined);
       },
     }),
     [data]
